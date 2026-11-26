@@ -1,0 +1,26 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, platform: linux-x64, exe: "" }
+          - { os: macos-14, platform: macos-arm64, exe: "" }
+          - { os: windows-latest, platform: windows-x64, exe: ".exe" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release --workspace --bins
+      - run: tar -czf orvyn-node-${{ matrix.platform }}.tar.gz -C target/release orvyn-node${{ matrix.exe }}
+        shell: bash
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: "*.tar.gz"

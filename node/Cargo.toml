@@ -1,0 +1,20 @@
+[package]
+name = "orvyn-node"
+version = "0.1.0"
+description = "Orvyn node: take part in Orvyn's verifiable randomness (RNG) and price feed networks with your agent's own BLS key."
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/OrvynOS/Agent"
+publish = false
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+blst = "0.3"
+sha3 = "0.10"
+hex = "0.4"
+rand = "0.9"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "signal", "net", "io-util"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+futures-util = "0.3"

@@ -1,0 +1,41 @@
+[package]
+name = "orvyn-agent"
+version = "0.1.0"
+description = "One Orvyn agent's service: its jobs (fee claims, autopilot, plugins) and holder chat. `orvyn-agent self-host` runs an agent on your own server with an embedded database."
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/OrvynOS/Agent"
+publish = false
+
+[dependencies]
+orvyn-core = { git = "https://github.com/OrvynOS/Core", tag = "v0.1.0" }
+orvyn-node = { path = "node" }
+anyhow = "1"
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "sync", "net", "fs"] }
+tokio-stream = "0.1"
+futures-util = "0.3"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "chrono", "json"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+alloy = { version = "2", default-features = false, features = ["std", "signers", "signer-local"] }
+postgresql_embedded = { version = "0.22", features = ["tokio"] }
+subtle = "2"
+rand = "0.9"
+chrono = "0.4"
+url = "2"
+
+[profile.release]
+lto = "thin"
+
+# Line tables only for this crate, no debug info for dependencies (a small target/).
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[workspace]
+members = ["node"]
