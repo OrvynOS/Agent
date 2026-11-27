@@ -240,7 +240,7 @@ pub async fn run() -> Result<()> {
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     println!("[self-host] {name} ({id}) wallet {wallet} on :{port}");
     println!(
-        "[self-host] plugins: {}; autopilot {}; chat {}; data in {}",
+        "[self-host] plugins: {}; copilot {}; chat {}; data in {}",
         if wanted.is_empty() { "none".into() } else { wanted.join(", ") },
         if agent.autopilot_enabled { "on" } else { "off" },
         if chat_token.is_empty() { "off" } else { "on" },
