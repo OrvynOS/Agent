@@ -17,9 +17,19 @@ RUN --mount=type=secret,id=repo_token \
 # agent's database and the secret its AI key is encrypted with.
 # Orvyn-hosted (Render, one service per agent): the orchestrator runs this image with the command
 # `orvyn-agent` and AGENT_ID set.
+# Binance's Agentic Wallet CLI (baw), for the Binance Agentic Wallet plugin. Installed without its OS-keychain module
+# (--ignore-scripts, and the module removed) so each agent's session stays in its own file (see
+# orvyn-core's src/agentic_wallet.rs).
+FROM node:24-bookworm-slim AS baw
+RUN npm install --prefix /opt/baw --ignore-scripts --omit=dev --no-audit --no-fund @binance/agentic-wallet@1.12.0 \
+    && rm -rf /opt/baw/node_modules/@github/keytar
+
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libxml2 libssl3 locales && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/target/release/orvyn-agent /usr/local/bin/orvyn-agent
+COPY --from=baw /usr/local/bin/node /usr/local/bin/node
+COPY --from=baw /opt/baw /opt/baw
+ENV BAW_BIN=/opt/baw/node_modules/@binance/agentic-wallet/dist/index.js
 RUN useradd --create-home orvyn && mkdir -p /data && chown orvyn /data
 USER orvyn
 ENV DATA_DIR=/data PORT=8080
