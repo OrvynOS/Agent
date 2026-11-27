@@ -8,7 +8,7 @@ repository = "https://github.com/OrvynOS/Agent"
 publish = false
 
 [dependencies]
-orvyn-core = { git = "https://github.com/OrvynOS/Core", tag = "v0.10.1" }
+orvyn-core = { git = "https://github.com/OrvynOS/Core", tag = "v0.10.2" }
 orvyn-node = { path = "node" }
 anyhow = "1"
 base64 = "0.22"
