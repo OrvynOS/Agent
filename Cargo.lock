@@ -5404,9 +5404,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "orvyn-arena"
+version = "0.1.0"
+source = "git+https://github.com/OrvynOS/Core?tag=v0.11.0#8b9216133429186c79ca912e0639f79a81fe5b43"
+dependencies = [
+ "libm",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "orvyn-core"
 version = "0.1.0"
-source = "git+https://github.com/OrvynOS/Core?tag=v0.10.3#39b4759982e69420b2bafd50ac6eeb38c02e3468"
+source = "git+https://github.com/OrvynOS/Core?tag=v0.11.0#8b9216133429186c79ca912e0639f79a81fe5b43"
 dependencies = [
  "aes-gcm",
  "alloy",
@@ -5429,6 +5439,7 @@ dependencies = [
  "jsonwebtoken",
  "light-poseidon",
  "num-bigint 0.4.8",
+ "orvyn-arena",
  "orvyn-engine",
  "orvyn-mcp",
  "oxc",
@@ -5463,7 +5474,7 @@ dependencies = [
 [[package]]
 name = "orvyn-mcp"
 version = "0.1.0"
-source = "git+https://github.com/OrvynOS/Core?tag=v0.10.3#39b4759982e69420b2bafd50ac6eeb38c02e3468"
+source = "git+https://github.com/OrvynOS/Core?tag=v0.11.0#8b9216133429186c79ca912e0639f79a81fe5b43"
 dependencies = [
  "alloy",
  "anyhow",
