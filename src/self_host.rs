@@ -4,12 +4,12 @@
 //!
 //! - Signs with AGENT_PRIVATE_KEY (and AGENT_ASTER_KEY for perps), every signature checked by
 //!   Orvyn's wallet policy first (caps, allowed contracts, no transfers out).
-//! - Runs its autopilot and plugins' jobs with your AI key.
+//! - Runs its Copilot and capabilities' jobs with your AI key.
 //! - GET /health and /status; POST /chat (Bearer CHAT_TOKEN) to talk to it, streamed as SSE.
 //!
 //! Required: AGENT_PRIVATE_KEY, OWNER_ADDRESS, AGENT_NAME, AI_PROVIDER, AI_MODEL, AI_API_KEY.
 //! Optional: AGENT_ID (default "self"), AGENT_SYMBOL, AGENT_HANDLE, AGENT_DESCRIPTION, PERSONA,
-//! STRATEGY, PLUGINS (comma-separated ids, e.g. "trader,market-pulse,goplus"), AUTOPILOT (on/off),
+//! STRATEGY, CAPABILITIES (what to turn on, see agent.env.example), AUTOPILOT (on/off),
 //! AUTOPILOT_INTERVAL_MIN, CHAT_TOKEN, DATA_DIR (default ./data), PORT (default 8080),
 //! BSC_RPC_URL, AGENT_ASTER_KEY, the WALLET_* policy caps, and ORVYN_CONNECT=on (with
 //! ORVYN_API_URL) to give it a public page and activity feed on Orvyn; ORVYN_RNG=on (with
@@ -33,7 +33,7 @@ use base64::Engine;
 use orvyn_core::db::{db, Agent};
 use orvyn_core::secrets::{encrypt_secret, secret_hint, SecretKind};
 use orvyn_core::worker::{start_worker, Role, WorkerOptions};
-use orvyn_core::{bliss, environment, evm, service};
+use orvyn_core::{capabilities, environment, evm, service};
 use orvyn_node::api::Api;
 use orvyn_node::crypto::NodeKey;
 use orvyn_node::node::{tick, Observer, Settings, State as NodeState};
@@ -175,6 +175,7 @@ pub async fn run() -> Result<()> {
     let pool = orvyn_core::db::pool_for(&url, 5).map_err(|e| anyhow::anyhow!(e.message))?;
     orvyn_core::db::migrate::migrate(&pool).await.map_err(|e| anyhow::anyhow!(e.message))?;
     orvyn_core::db::use_database(pool);
+    orvyn_stack::install();
 
     // ---- The agent, from the environment ----
     let provider = need("AI_PROVIDER")?;
@@ -192,6 +193,7 @@ pub async fn run() -> Result<()> {
     let handle = opt("AGENT_HANDLE").map(|h| h.to_lowercase());
     let interval = opt("AUTOPILOT_INTERVAL_MIN").and_then(|v| v.parse::<f64>().ok()).unwrap_or(60.0).clamp(1.0, 180.0) as i32;
     let description = std::env::var("AGENT_DESCRIPTION").unwrap_or_default();
+    let is_new = !sqlx::query_scalar::<_, bool>("select exists(select 1 from agents where id = $1)").bind(&id).fetch_one(db()).await?;
     sqlx::query(
         "insert into agents (id, launchpad, name, symbol, handle, description, persona, strategy, owner_account_id, ai_provider, ai_model, ai_key_encrypted, ai_key_hint,
                              evm_address, evm_wallet, autopilot_enabled, autopilot_interval_min, subscription_active, hosting_status, status)
@@ -222,17 +224,30 @@ pub async fn run() -> Result<()> {
     .await?;
     let agent: Agent = sqlx::query_as("select * from agents where id = $1").bind(&id).fetch_one(db()).await?;
 
-    let wanted: Vec<String> = opt("PLUGINS").unwrap_or_default().split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect();
-    let installed: Vec<String> = bliss::installed_plugins(&id, true).await.map_err(|e| anyhow::anyhow!(e.message))?.iter().map(|p| p.plugin.meta().id.to_string()).collect();
-    for p in &wanted {
-        if installed.contains(p) {
+    // ---- What it can do ----
+    // A new agent starts with everything that acts only in Copilot. Updating an existing one never
+    // gives it a new way to act: only CAPABILITIES does (PLUGINS is its old name).
+    let fail = |e: orvyn_core::Error| anyhow::anyhow!(e.message);
+    let wanted: Vec<String> = match opt("CAPABILITIES").or_else(|| opt("PLUGINS")) {
+        Some(list) => list.split(',').map(|c| c.trim().to_lowercase()).filter(|c| !c.is_empty()).collect(),
+        None if is_new => vec!["all".into()],
+        None => vec![],
+    };
+    for c in wanted.iter().filter(|c| *c != "all") {
+        if capabilities::is_on(&id, c).await.map_err(fail)? {
             continue;
         }
-        match bliss::install_plugin(&agent, p, &json!({})).await {
-            Ok(()) => println!("[self-host] installed plugin {p}"),
-            Err(e) => eprintln!("[self-host] couldn't install {p}: {}", e.message),
+        match capabilities::update_capability(&agent, c, None, Some(true)).await {
+            Ok(()) => println!("[self-host] turned on {c}"),
+            Err(e) => eprintln!("[self-host] couldn't turn on {c}: {}", e.message),
         }
     }
+    if wanted.iter().any(|c| c == "all") {
+        for (name, why) in capabilities::turn_on_all(&agent).await.map_err(fail)? {
+            eprintln!("[self-host] couldn't turn on {name}: {why}");
+        }
+    }
+    let enabled: Vec<String> = capabilities::agent_capabilities(&id, false).await.map_err(fail)?.iter().map(|p| p.plugin.meta().id.clone()).collect();
 
     // ---- HTTP: health, status, owner chat ----
     let app = Arc::new(App { id: id.clone(), owner: owner.clone(), chat_token: chat_token.clone(), chatting: Arc::new(AtomicBool::new(false)) });
@@ -240,8 +255,9 @@ pub async fn run() -> Result<()> {
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     println!("[self-host] {name} ({id}) wallet {wallet} on :{port}");
     println!(
-        "[self-host] plugins: {}; copilot {}; chat {}; data in {}",
-        if wanted.is_empty() { "none".into() } else { wanted.join(", ") },
+        "[self-host] agent stack {}, capabilities on: {}; copilot {}; chat {}; data in {}",
+        orvyn_stack::VERSION,
+        enabled.join(", "),
         if agent.autopilot_enabled { "on" } else { "off" },
         if chat_token.is_empty() { "off" } else { "on" },
         data.display()
@@ -269,7 +285,8 @@ async fn status(State(app): State<Arc<App>>) -> Response {
         Ok(a) => a,
         Err(e) => return reply(500, json!({ "error": e.to_string() })),
     };
-    let (bnb, plugins) = tokio::join!(evm::bnb_balance(&agent.evm_address), bliss::installed_plugins(&app.id, false));
+    let (bnb, on) = tokio::join!(evm::bnb_balance(&agent.evm_address), capabilities::agent_capabilities(&app.id, false));
+    let on = on.map(|p| p.iter().map(|i| i.plugin.meta().id.clone()).collect::<Vec<_>>()).unwrap_or_default();
     reply(
         200,
         json!({
@@ -278,7 +295,10 @@ async fn status(State(app): State<Arc<App>>) -> Response {
             "wallet": agent.evm_address,
             "bnb": bnb.ok().map(evm::to_bnb),
             "autopilot": agent.autopilot_enabled,
-            "plugins": plugins.map(|p| p.iter().map(|i| i.plugin.meta().id.to_string()).collect::<Vec<_>>()).unwrap_or_default(),
+            "stack": orvyn_stack::VERSION,
+            "capabilities": on,
+            // Its old name.
+            "plugins": on,
             "mode": "self-hosted",
         }),
     )

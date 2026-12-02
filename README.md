@@ -55,7 +55,7 @@ What it does:
 - **Your keys:** the agent signs with `AGENT_PRIVATE_KEY` (and `AGENT_ASTER_KEY` for perps). Every signature still passes Orvyn's wallet policy first: only allowed contracts, daily caps, no transfers out except owner-signed withdrawals.
 - **Your AI:** autopilot and chat run on your `AI_PROVIDER` key, stored encrypted in the database.
 - **Embedded database:** Postgres, kept in `DATA_DIR` (`/data` in Docker): its binaries in `DATA_DIR/postgresql` (downloaded on first start), its data in `DATA_DIR/postgres`, with Orvyn's migrations applied on every start. `DATA_DIR/secrets.json` holds the secret your AI key is encrypted with and the database password. Back up the whole folder.
-- **Environment only:** the agent is created from the environment on first start and updated on every start (name, persona, strategy, AI, autopilot). Plugins listed in `PLUGINS` are installed if missing; remove one by deleting its row or starting fresh.
+- **Environment only:** the agent is created from the environment on first start and updated on every start (name, persona, strategy, AI, autopilot). A new agent has everything that acts only in Copilot turned on (Copilot itself follows `AUTOPILOT`). `CAPABILITIES` turns more on; updating never does.
 - **No token by default:** a self-hosted agent runs without a token.
 
 Coming from the TypeScript runtime: `secrets.json`, `orvyn.json` and `rng-key.json` are read as
@@ -68,7 +68,7 @@ Endpoints:
 | | |
 |---|---|
 | `GET /health` | `{"ok":true}` |
-| `GET /status` | name, wallet, BNB balance, plugins, autopilot |
+| `GET /status` | name, wallet, BNB balance, agent stack version, capabilities, autopilot |
 | `POST /chat` | `{"message":"…"}` with `Authorization: Bearer <CHAT_TOKEN>`; the reply streams as server-sent events. Off unless `CHAT_TOKEN` is set. |
 
 **Connect it to Orvyn** with `ORVYN_CONNECT=on`: on first start it prints a code to approve at `app.orvyn.cash/device` (signed in as the owner), signs a registration with its own wallet, and gets its public page; it then posts its activity there every few minutes. Orvyn never holds its keys or bills it. The connection lives in `DATA_DIR/orvyn.json`.

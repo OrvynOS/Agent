@@ -1,6 +1,6 @@
 //! One agent's own web service (a Render web service per agent, AGENT_ID=<id>).
 //!
-//! - Runs the agent's jobs: fee claims, autopilot and its Bliss plugins' jobs.
+//! - Runs the agent's jobs: fee claims, Copilot and its capabilities' jobs.
 //! - Serves the agent's holder chat to the Orvyn web app (over Render's private network),
 //!   enforcing the owner-configured request limit for this instance plus the per-holder quota.
 //! - GET /health for Render, GET /status for anyone.
@@ -46,7 +46,7 @@ pub async fn run() -> anyhow::Result<()> {
     service::init_env()?;
     orvyn_core::db::use_database(orvyn_core::db::pool_for(&env().database_url, 5).map_err(|e| anyhow::anyhow!(e.message))?);
 
-    // Agent config, refreshed so owner changes (rate limit, model, plugins) apply live.
+    // Agent config, refreshed so owner changes (rate limit, model, capabilities) apply live.
     let app = Arc::new(App {
         id: id.clone(),
         agent: RwLock::new(Some(load(&id).await?)),
@@ -86,6 +86,7 @@ pub async fn run() -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     let symbol = app.agent.read().unwrap().as_ref().map(|a| a.symbol.clone()).unwrap_or_default();
     println!("Agent {symbol} ({id}) listening on :{port}");
+    orvyn_stack::install();
     let worker = start_worker(WorkerOptions { role: Role::Agent, agent_id: Some(id), concurrency: Some(2) });
     axum::serve(listener, router).with_graceful_shutdown(service::shutdown_signal()).await?;
     worker.stop(Duration::from_secs(60)).await;
@@ -164,7 +165,7 @@ async fn chat(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> R
     if app.in_flight.lock().unwrap().contains(&account) {
         return reply(429, json!({ "error": "Wait for the current reply to finish." }));
     }
-    let quota = match orvyn_core::agent::chat::chat_quota(&agent, &account).await {
+    let quota = match orvyn_stack::sessions::chat::chat_quota(&agent, &account).await {
         Ok(q) => q,
         Err(e) => return reply(500, json!({ "error": e.message })),
     };

@@ -7,7 +7,7 @@ use axum::body::Body;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
-use orvyn_core::agent::chat::{stream_chat, ChatEvent};
+use orvyn_stack::sessions::chat::{stream_chat, ChatEvent};
 use orvyn_core::db::Agent;
 use serde_json::Value;
 use subtle::ConstantTimeEq;

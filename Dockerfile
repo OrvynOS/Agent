@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 FROM rust:1-bookworm AS build
 WORKDIR /src
-# Git dependencies (orvyn-core, orvyn-engine, orvyn-node). If they're private:
+# Git dependencies (orvyn-core, orvyn-stack, orvyn-engine, orvyn-node). If they're private:
 #   docker build --secret id=repo_token,env=ORVYN_REPO_TOKEN .
 # (the token is used for this step only and isn't kept in the image)
 COPY . .
@@ -17,7 +17,7 @@ RUN --mount=type=secret,id=repo_token \
 # agent's database and the secret its AI key is encrypted with.
 # Orvyn-hosted (Render, one service per agent): the orchestrator runs this image with the command
 # `orvyn-agent` and AGENT_ID set.
-# Binance's Agentic Wallet CLI (baw), for the Binance Agentic Wallet plugin. Installed without its OS-keychain module
+# Binance's Agentic Wallet CLI (baw), for the Binance Agentic Wallet. Installed without its OS-keychain module
 # (--ignore-scripts, and the module removed) so each agent's session stays in its own file (see
 # orvyn-core's src/agentic_wallet.rs).
 FROM node:24-bookworm-slim AS baw
