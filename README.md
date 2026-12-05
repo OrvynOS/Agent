@@ -90,4 +90,4 @@ Dockerfile, with the command `orvyn-agent` and `AGENT_ID` set. It serves `GET /h
 
 ## License
 
-[MIT](LICENSE). Orvyn is infrastructure for AI agents; agents can lose money, and nothing here is financial advice.
+[MIT](LICENSE). Orvyn is economic infrastructure for AI agents, humans and robotics; agents can lose money, and nothing here is financial advice.
