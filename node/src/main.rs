@@ -36,7 +36,7 @@ fn load_key() -> Result<NodeKey> {
 }
 
 fn sources() -> Sources {
-    Sources::new(env("BSC_RPC_URL").unwrap_or_else(|| "https://bsc-dataseed.bnbchain.org".into()), env("PYTH_HERMES_URL"))
+    Sources::new(env("BSC_RPC_URL").unwrap_or_else(|| "https://bsc.api.pocket.network".into()), env("PYTH_HERMES_URL"))
 }
 
 struct Live(Sources);

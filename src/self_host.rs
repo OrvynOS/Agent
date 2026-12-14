@@ -512,7 +512,7 @@ async fn rng_node(data: &Path, api_url: &str, agent_key: &str) -> Result<()> {
     let api = Api::new(api_url, agent_key);
     api.join(&key.public_key, &key.prove_possession()?).await?;
     println!("[self-host] Orvyn RNG node joined (public key {}…)", &key.public_key[..16]);
-    let observer = Live(Sources::new(opt("BSC_RPC_URL").unwrap_or_else(|| "https://bsc-dataseed.bnbchain.org".into()), opt("PYTH_HERMES_URL")));
+    let observer = Live(Sources::new(opt("BSC_RPC_URL").unwrap_or_else(|| "https://bsc.api.pocket.network".into()), opt("PYTH_HERMES_URL")));
     let settings = Settings { rng: true, prices: true };
     let mut state = NodeState::default();
     let mut every = tokio::time::interval(Duration::from_secs(5));
